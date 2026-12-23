@@ -1,5 +1,5 @@
 
-name: Android APK Builder
+name: CHUNKBE - Android APK Builder
 
 on:
   workflow_dispatch:
@@ -11,63 +11,63 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build CHUNKBE APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Check project files
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Gradle Wrapper if missing
+        shell: bash
         run: |
-          echo "Checking Gradle project..."
-          test -f gradlew || {
-            echo "::error::No se encontró gradlew"
-            exit 1
-          }
-          test -f settings.gradle -o -f settings.gradle.kts || {
-            echo "::error::No se encontró settings.gradle"
-            exit 1
-          }
+          if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ] || [ ! -f gradle/wrapper/gradle-wrapper.properties ]; then
+            echo "Gradle Wrapper missing. Generating..."
+            gradle wrapper --gradle-version 8.9
+          else
+            echo "Gradle Wrapper already exists."
+          fi
+
           chmod +x gradlew
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Verify Gradle
+        run: ./gradlew --version
 
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
-      - name: Find APK
-        id: apk
+      - name: Locate APK
         run: |
           mkdir -p output
-          find . -type f -path "*/build/outputs/apk/*/*.apk" \
-            -exec cp {} output/ \;
+          find . -type f -name "*.apk" -path "*/build/outputs/apk/*" -exec cp {} output/ \;
+
           if [ -z "$(ls -A output)" ]; then
-            echo "::error::No se generó ninguna APK"
+            echo "::error::APK was not generated"
             exit 1
           fi
 
-      - name: Upload APK
+      - name: Upload CHUNKBE APK
         uses: actions/upload-artifact@v4
         with:
-          name: Android-APK
+          name: CHUNKBE-APK
           path: output/*.apk
           if-no-files-found: error
-          retention-days: 14
 
-      - name: Save error logs
+      - name: Upload error reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Build-Error-Logs
+          name: CHUNKBE-Build-Logs
           path: |
             **/build/reports/
             **/build/test-results/
